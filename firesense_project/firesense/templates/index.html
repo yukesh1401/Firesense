@@ -1,0 +1,323 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FireSense AI — Command Center</title>
+<style>
+:root{--bg:#060911;--panel:rgba(15,23,42,.78);--panel2:#0b1220;--line:rgba(148,163,184,.16);--fg:#f1f5f9;--mut:#94a3b8;--fire:#ff4444;--smoke:#ffb020;--ok:#22c55e;--acc:#38bdf8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif;background:radial-gradient(900px 500px at 15% -10%,rgba(56,189,248,.14),transparent),radial-gradient(900px 500px at 85% -10%,rgba(255,68,68,.12),transparent),var(--bg);transition:background .4s}
+body.hot-fire{background:radial-gradient(1000px 520px at 50% -10%,rgba(255,68,68,.24),transparent),var(--bg)}
+body.hot-smoke{background:radial-gradient(1000px 520px at 50% -10%,rgba(255,176,32,.20),transparent),var(--bg)}
+
+header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:rgba(6,9,17,.82);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:12px 22px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:19px;letter-spacing:.2px}
+.logo .dot{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 12px var(--ok)}
+.logo b{color:var(--fire)}
+.sp{flex:1}
+.pill{padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(148,163,184,.12);border:1px solid var(--line);color:var(--mut)}
+#status{color:#fff;background:rgba(34,197,94,.2);border-color:rgba(34,197,94,.45);color:#86efac}
+#status.fire{background:var(--fire);border-color:var(--fire);color:#fff;box-shadow:0 0 18px rgba(255,68,68,.55);animation:pulse .8s infinite}
+#status.smoke{background:var(--smoke);border-color:var(--smoke);color:#1c1917;box-shadow:0 0 18px rgba(255,176,32,.45);animation:pulse 1.1s infinite}
+@keyframes pulse{50%{opacity:.68}}
+
+button,select{background:rgba(30,41,59,.85);color:var(--fg);border:1px solid var(--line);border-radius:9px;padding:7px 12px;font-weight:600;font-size:12.5px;cursor:pointer;transition:.18s}
+button:hover,select:hover{border-color:var(--acc);transform:translateY(-1px)}
+button.primary{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:transparent;color:#fff}
+button.on{background:linear-gradient(135deg,#0ea5e9,#38bdf8);color:#041e2b;border-color:transparent}
+button.ack{background:linear-gradient(135deg,#ef4444,#dc2626);border-color:transparent;color:#fff;box-shadow:0 0 14px rgba(239,68,68,.4)}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;padding:16px 22px 0}
+.stat{background:var(--panel);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:12px 15px;position:relative;overflow:hidden}
+.stat::after{content:"";position:absolute;inset:auto 0 0 0;height:2px;background:linear-gradient(90deg,transparent,var(--acc),transparent);opacity:.45}
+.stat small{color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.7px}
+.stat div{font-size:26px;font-weight:800;margin-top:3px}
+
+main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(340px,1fr);gap:16px;padding:16px 22px 28px;align-items:start}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;padding:15px;margin-bottom:16px;box-shadow:0 12px 32px rgba(0,0,0,.28)}
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.cardhead h3,.card>h3{margin:0 0 10px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:1.1px}
+.cardhead h3{margin:0}
+
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pair.single{grid-template-columns:1fr}.pair.single #origwrap{display:none}
+@media(max-width:720px){.pair{grid-template-columns:1fr}}
+.cap{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:700;color:var(--mut);margin-bottom:6px;letter-spacing:.4px}
+.vid{position:relative;border-radius:12px;overflow:hidden;background:#030712;border:1px solid var(--line);width:100%;height:clamp(230px,43vh,450px)}
+.vid img,.vid video{width:100%;height:100%;object-fit:contain;display:block}
+.live{position:absolute;top:10px;left:10px;background:rgba(2,6,23,.78);backdrop-filter:blur(6px);border:1px solid var(--line);padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--fire);display:inline-block;animation:pulse 1s infinite}
+.hudchip{position:absolute;top:10px;right:10px;background:rgba(2,6,23,.78);border:1px solid var(--line);padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;color:var(--acc)}
+.banner{position:absolute;inset:0;border:3px solid transparent;border-radius:12px;pointer-events:none;display:flex;align-items:flex-end;justify-content:center}
+.banner span{margin-bottom:12px;padding:7px 18px;border-radius:999px;font-weight:800;font-size:14px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.banner.fire{border-color:rgba(255,68,68,.85)}.banner.fire span{display:block;background:var(--fire);color:#fff}
+.banner.smoke{border-color:rgba(255,176,32,.85)}.banner.smoke span{display:block;background:var(--smoke);color:#1c1917}
+
+.det-card{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.det-card.fire{border-left-color:var(--fire)}.det-card.smoke{border-left-color:var(--smoke)}
+.det-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.tag{padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.4px}
+.tag.fire{background:rgba(255,68,68,.18);color:#fca5a5;border:1px solid rgba(255,68,68,.35)}
+.tag.smoke{background:rgba(255,176,32,.18);color:#fde68a;border:1px solid rgba(255,176,32,.35)}
+.coords{font-family:ui-monospace,monospace;font-size:11px;color:var(--mut)}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mhead{display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:4px;color:var(--mut)}.mhead b{color:var(--fg)}
+.bar{height:8px;background:rgba(148,163,184,.14);border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;transition:width .25s ease}
+
+.sol{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:12px;padding:11px 13px}
+.sol.WARNING{border-left-color:var(--smoke)}.sol.CRITICAL{border-left-color:var(--fire)}
+.sol-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sev{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:rgba(34,197,94,.2);color:#86efac}
+.sol.WARNING .sev{background:rgba(255,176,32,.2);color:#fde68a}
+.sol.CRITICAL .sev{background:rgba(255,68,68,.24);color:#fca5a5}
+.sol ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.5;color:#cbd5e1}
+
+.alert{border:1px solid var(--line);border-left:4px solid var(--fire);border-radius:12px;background:var(--panel2);padding:10px;margin-bottom:10px}
+.alert.smoke{border-left-color:var(--smoke)}.alert.done{opacity:.52}
+.alert .top{display:flex;gap:10px;align-items:center}.alert img{width:88px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.ai{margin-top:8px;font-size:12.5px;color:#cbd5e1;background:rgba(2,6,23,.55);border:1px dashed var(--line);border-radius:8px;padding:8px 10px}
+.ai b{color:var(--acc)}.ai ul{margin:6px 0 0;padding-left:18px}.ai li{margin:2px 0}
+
+.drop{border:2px dashed rgba(56,189,248,.35);border-radius:12px;padding:18px;text-align:center;color:var(--mut);cursor:pointer;transition:.2s;background:rgba(2,6,23,.35)}
+.drop:hover,.drop.over{border-color:var(--acc);background:rgba(56,189,248,.10);color:var(--fg)}.drop b{color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.rep{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin-top:10px}
+.rep div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px}.rep small{color:var(--mut);font-size:11px;display:block}.rep b{font-size:17px}
+.verdict{padding:9px 12px;border-radius:10px;font-weight:700;font-size:13px}
+.verdict.bad{background:rgba(255,68,68,.16);color:#fca5a5;border:1px solid rgba(255,68,68,.3)}
+.verdict.good{background:rgba(34,197,94,.16);color:#86efac;border:1px solid rgba(34,197,94,.3)}
+.prog{height:6px;background:rgba(148,163,184,.15);border-radius:999px;margin-top:8px;overflow:hidden}.prog i{display:block;height:100%;background:linear-gradient(90deg,#0ea5e9,#38bdf8)}
+canvas{width:100%;height:96px;display:block}
+.empty{color:var(--mut);font-size:13px}[hidden]{display:none!important}
+</style></head><body>
+<header>
+ <div class="logo"><span class="dot" id="ldot"></span>🔥 Fire<b>Sense</b> AI</div>
+ <span class="pill" id="cam">CAM</span>
+ <span class="pill" id="llm">LLM</span>
+ <div class="sp"></div>
+ <span class="pill" id="status">● NORMAL</span>
+ <select id="soundMode" title="Choose alert sound manually" onchange="onSoundModeChange()">
+  <option value="auto">🚨 Auto Siren / Beep</option>
+  <option value="wav">🔊 Alert File (alert.wav)</option>
+  <option value="bell">🔔 Fire Bell</option>
+  <option value="voice">🗣️ Voice + Solution</option>
+  <option value="custom">🎵 Custom Audio</option>
+ </select>
+ <button onclick="testSound()">▶ Test</button>
+ <button id="snd" onclick="toggleSound()">🔇 Enable alert sound</button>
+ <button id="ackb" class="ack" style="display:none" onclick="ack()">✔ Acknowledge</button>
+</header>
+<audio id="alertAudio" src="/static/alert.wav" preload="auto" loop></audio>
+
+<section class="stats">
+ <div class="stat"><small>Stream FPS</small><div id="s-fps">0</div></div>
+ <div class="stat"><small>Peak Confidence</small><div id="s-conf" style="color:var(--acc)">0%</div></div>
+ <div class="stat"><small>🔥 Fire Boxes</small><div id="s-fire" style="color:var(--fire)">0</div></div>
+ <div class="stat"><small>💨 Smoke Boxes</small><div id="s-smoke" style="color:var(--smoke)">0</div></div>
+ <div class="stat"><small>Total Alerts</small><div id="s-al">0</div></div>
+</section>
+
+<main>
+ <div>
+  <div class="card">
+   <div class="pair single" id="pair">
+    <div id="origwrap">
+     <div class="cap"><span>📥 ORIGINAL INPUT</span><span id="origkind">MEDIA</span></div>
+     <div class="vid"><img id="origimg" hidden><video id="origvid" muted loop playsinline controls hidden></video></div>
+    </div>
+    <div>
+     <div class="cap"><span>🎯 AI DETECTION HUD (BOUNDING BOXES + CONFIDENCE)</span><span id="boxcount">0 boxes</span></div>
+     <div class="vid">
+      <img src="/video">
+      <div class="live"><i></i>LIVE HUD</div>
+      <div class="hudchip" id="hudpeak">CONF 0%</div>
+      <div class="banner" id="banner"><span id="btxt"></span></div>
+     </div>
+    </div>
+   </div>
+  </div>
+
+  <div class="card"><h3>Analysis Report</h3><div id="report" class="empty">Upload an image or video to analyse it</div></div>
+  <div class="card"><h3>Temporal Risk Timeline (60s)</h3><canvas id="chart" width="900" height="120"></canvas></div>
+
+  <div class="card">
+   <h3>Upload Input &amp; Manual Sound Controls</h3>
+   <div class="drop" id="drop" onclick="file.click()">📁 <b>Click to choose</b> or drag &amp; drop an image or video<br><small>Images: jpg, png, webp · Videos: mp4, avi, mov, mkv, webm</small></div>
+   <input type="file" id="file" hidden accept="image/*,video/*">
+   <div id="upmsg" class="empty" style="margin-top:8px">Current source: <span id="srcname">-</span></div>
+   <div class="row">
+    <button class="primary" onclick="file.click()">📤 Upload Image / Video</button>
+    <button onclick="useCam()">📹 Use Webcam</button>
+    <input type="file" id="soundFile" hidden accept="audio/*">
+    <button onclick="soundFile.click()">🎵 Change Sound (Upload Audio)</button>
+   </div>
+   <div id="sndmsg" class="empty" style="margin-top:7px">Sound: Auto Siren / Beep (or replace <code>static/alert.wav</code> manually)</div>
+   <div class="row" style="margin-top:10px">
+    <button onclick="fetch('/api/test/fire',{method:'POST'})">🔥 Simulate Fire</button>
+    <button onclick="fetch('/api/test/smoke',{method:'POST'})">💨 Simulate Smoke</button>
+   </div>
+  </div>
+ </div>
+
+ <div>
+  <div class="card">
+   <div class="cardhead"><h3>Solution of the Problem</h3><button onclick="speakSolution()">🔊 Speak</button></div>
+   <div id="solbox" class="sol"><div class="sol-head"><b>No Fire or Smoke Detected</b><span class="sev">SAFE</span></div><ul><li>Area normal.</li></ul></div>
+  </div>
+
+  <div class="card">
+   <div class="cardhead"><h3>Bounding Boxes &amp; Confidence Levels</h3><span class="pill" id="actbadge">0 active</span></div>
+   <div id="det"></div>
+   <div class="empty" id="nodet">No fire or smoke bounding boxes detected</div>
+  </div>
+
+  <div class="card">
+   <div class="cardhead"><h3>Alerts &amp; AI Recommended Actions</h3><button onclick="fetch('/api/alerts/clear',{method:'POST'})">Clear</button></div>
+   <div id="alerts" class="empty">No alerts yet</div>
+  </div>
+ </div>
+</main>
+
+<script>
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let ac,osc,gain,timer,playing=null,soundOn=false,customSoundUrl='/static/alert.wav',latestSol=null;
+const alertAudio=document.getElementById('alertAudio'),soundMode=document.getElementById('soundMode');
+
+function stopSound(){
+ clearInterval(timer);timer=null;
+ try{osc&&osc.stop()}catch(e){}osc=null;
+ try{alertAudio.pause();alertAudio.currentTime=0;}catch(e){}
+ playing=null;
+}
+function speakSolution(){
+ if(!('speechSynthesis' in window)||!latestSol)return;
+ window.speechSynthesis.cancel();
+ window.speechSynthesis.speak(new SpeechSynthesisUtterance(latestSol.problem+'. '+(latestSol.steps||[]).join(' ')));
+}
+function startSound(kind){
+ const mode=soundMode.value,key=mode+':'+kind;
+ if(playing===key)return;
+ stopSound();playing=key;
+ if(mode==='wav'||mode==='custom'){
+  alertAudio.src=mode==='custom'?customSoundUrl:'/static/alert.wav?v=2';
+  alertAudio.loop=true;alertAudio.play().catch(()=>{});
+  return;
+ }
+ if(mode==='voice'){speakSolution();timer=setInterval(speakSolution,9000);return;}
+ ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume();
+ if(mode==='bell'){
+  const ring=()=>{for(let i=0;i<6;i++){const t=ac.currentTime+i*.14;[1200,1850].forEach(f=>{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.14,t);g.gain.exponentialRampToValueAtTime(.001,t+.11);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.11)})}};
+  ring();timer=setInterval(ring,1600);return;
+ }
+ gain=ac.createGain();osc=ac.createOscillator();osc.connect(gain);gain.connect(ac.destination);
+ if(kind==='fire'){
+  osc.type='sawtooth';gain.gain.value=.18;osc.frequency.value=600;osc.start();let up=true;
+  const sw=()=>{osc.frequency.linearRampToValueAtTime(up?1250:600,ac.currentTime+.45);up=!up};sw();timer=setInterval(sw,450);
+ }else{
+  osc.type='sine';osc.frequency.value=880;gain.gain.value=0;osc.start();
+  const bp=()=>{const t=ac.currentTime;[0,.35].forEach(d=>{gain.gain.setValueAtTime(.22,t+d);gain.gain.setValueAtTime(0,t+d+.18)})};bp();timer=setInterval(bp,1500);
+ }
+}
+function enableAudioCtx(){ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume();}
+function toggleSound(){soundOn=!soundOn;enableAudioCtx();if(!soundOn)stopSound();
+ const b=document.getElementById('snd');b.textContent=soundOn?'🔊 Sound ON':'🔇 Enable alert sound';b.classList.toggle('on',soundOn)}
+function testSound(){enableAudioCtx();if(!soundOn)toggleSound();stopSound();startSound('fire');setTimeout(()=>{if(playing&&!document.getElementById('ackb').style.display.includes('inline'))stopSound()},2200)}
+function onSoundModeChange(){stopSound();sndmsg.textContent='Sound mode: '+soundMode.options[soundMode.selectedIndex].text;if(soundOn)testSound()}
+
+async function upload(f){if(!f)return;upmsg.innerHTML='⏳ Uploading '+esc(f.name)+' ...';
+ const fd=new FormData();fd.append('file',f);
+ try{const r=await fetch('/api/upload',{method:'POST',body:fd}),j=await r.json();
+  if(r.ok)setInput({url:j.url,kind:j.kind});upmsg.innerHTML=r.ok?'✅ Processing '+j.kind+': <span id="srcname">'+esc(f.name)+'</span>':'❌ '+esc(j.error||'Upload failed')}
+ catch(e){upmsg.textContent='❌ Upload failed'}}
+async function uploadSound(f){if(!f)return;sndmsg.textContent='⏳ Uploading '+f.name+' ...';
+ const fd=new FormData();fd.append('file',f);
+ try{const r=await fetch('/api/sound/upload',{method:'POST',body:fd}),j=await r.json();
+  if(r.ok){customSoundUrl=j.sound_url;soundMode.value='custom';sndmsg.textContent='✅ Custom sound set: '+j.name;testSound();}
+  else sndmsg.textContent='❌ '+(j.error||'Audio upload failed')}
+ catch(e){sndmsg.textContent='❌ Audio upload failed'}}
+async function useCam(){await fetch('/api/source/webcam',{method:'POST'})}
+
+window.addEventListener('DOMContentLoaded',()=>{
+ const d=document.getElementById('drop'),fi=document.getElementById('file'),sf=document.getElementById('soundFile');
+ fi.onchange=()=>upload(fi.files[0]);sf.onchange=()=>uploadSound(sf.files[0]);
+ d.ondragover=e=>{e.preventDefault();d.classList.add('over')};d.ondragleave=()=>d.classList.remove('over');
+ d.ondrop=e=>{e.preventDefault();d.classList.remove('over');upload(e.dataTransfer.files[0])}});
+
+function setInput(inp){
+ const p=document.getElementById('pair');
+ if(!inp||inp.kind==='camera'||!inp.url){p.classList.add('single');p.dataset.url='';return}
+ p.classList.remove('single');document.getElementById('origkind').textContent=inp.kind.toUpperCase();
+ if(p.dataset.url===inp.url)return;p.dataset.url=inp.url;
+ if(inp.kind==='image'){origvid.pause();origvid.hidden=true;origimg.hidden=false;origimg.src=inp.url}
+ else{origimg.hidden=true;origvid.hidden=false;origvid.src=inp.url;origvid.currentTime=0;origvid.play().catch(()=>{})}
+}
+function renderReport(r){
+ const el=document.getElementById('report');
+ if(!r||r.kind==='camera'){el.className='empty';el.textContent='Upload an image or video to analyse it';return}
+ const hit=r.fire_frames||r.smoke_frames,t=v=>v===null?'-':v+' s';
+ el.className='';el.innerHTML=`<div class="verdict ${hit?'bad':'good'}">${hit?'⚠ '+[r.fire_frames?'FIRE':'',r.smoke_frames?'SMOKE':''].filter(Boolean).join(' + ')+' detected in this input':'✅ No fire or smoke detected so far'}</div>
+ ${r.kind==='video'?`<div class="prog"><i style="width:${r.progress}%"></i></div><small style="color:var(--mut)">${r.done?'Analysis complete (video is looping)':'Analysing… '+r.progress+'%'}</small>`:''}
+ <div class="rep"><div><small>Frames</small><b>${r.frames}</b></div><div><small>Fire frames</small><b style="color:var(--fire)">${r.fire_frames}</b></div>
+ <div><small>Smoke frames</small><b style="color:var(--smoke)">${r.smoke_frames}</b></div><div><small>Peak risk</small><b>${r.peak}</b></div>
+ ${r.kind==='video'?`<div><small>First fire</small><b>${t(r.first_fire_s)}</b></div><div><small>First smoke</small><b>${t(r.first_smoke_s)}</b></div>`:''}</div>`;
+}
+async function ack(){await fetch('/api/ack',{method:'POST'})}
+
+function chart(h){
+ const c=document.getElementById('chart'),x=c.getContext('2d'),W=c.width,H=c.height;
+ x.clearRect(0,0,W,H);
+ x.strokeStyle='rgba(255,68,68,.4)';x.setLineDash([6,6]);x.beginPath();x.moveTo(0,H*.4);x.lineTo(W,H*.4);x.stroke();x.setLineDash([]);
+ if(h.length<2)return;
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgba(56,189,248,.35)');g.addColorStop(1,'rgba(56,189,248,0)');
+ x.beginPath();
+ h.forEach((v,i)=>{const px=i/59*W,py=H-6-v*(H-12);i?x.lineTo(px,py):x.moveTo(px,py)});
+ x.strokeStyle='#38bdf8';x.lineWidth=2.5;x.stroke();
+ x.lineTo((h.length-1)/59*W,H);x.lineTo(0,H);x.closePath();x.fillStyle=g;x.fill();
+}
+
+async function tick(){try{
+ const s=await (await fetch('/api/state')).json();
+ cam.textContent='📹 '+s.camera;
+ const sn=document.getElementById('srcname');if(sn)sn.textContent=s.source;
+ setInput(s.input);renderReport(s.report);llm.textContent='🤖 LLM: '+s.llm;
+ const d=s.detections||[],f=d.filter(r=>r.cls==='fire').length,m=d.filter(r=>r.cls==='smoke').length;
+ const peakConf=d.length?Math.round(Math.max(...d.map(r=>r.conf))*100):0;
+ sfps.textContent=s.fps;sconf.textContent=peakConf+'%';sfire.textContent=f;ssmoke.textContent=m;sal.textContent=s.alerts.length;
+ boxcount.textContent=d.length+(d.length===1?' box':' boxes');
+ hudpeak.textContent='PEAK CONF '+peakConf+'%';
+ actbadge.textContent=d.length+' active';
+ nodet.style.display=d.length?'none':'block';
+ det.innerHTML=d.map(r=>{
+  const pct=Math.round(r.conf*100),rpct=Math.round(r.score*100),col=r.cls==='fire'?'linear-gradient(90deg,#ef4444,#fb923c)':'linear-gradient(90deg,#f59e0b,#fde047)';
+  const bx=r.box?`[${r.box[0]}, ${r.box[1]} → ${r.box[2]}, ${r.box[3]}]`:'';
+  return `<div class="det-card ${r.cls}">
+   <div class="det-top"><div><span class="tag ${r.cls}">#${r.id} ${r.cls.toUpperCase()}</span></div><span class="coords">${bx}</span></div>
+   <div class="meters">
+    <div><div class="mhead"><span>Confidence</span><b>${pct}%</b></div><div class="bar"><i style="width:${pct}%;background:${col}"></i></div></div>
+    <div><div class="mhead"><span>Risk Score</span><b>${r.score.toFixed(2)} (${rpct}%)</b></div><div class="bar"><i style="width:${rpct}%;background:${col}"></i></div></div>
+   </div>
+  </div>`;
+ }).join('');
+
+ const un=s.alerts.filter(a=>!a.ack),kind=un.some(a=>a.cls==='fire')?'fire':un.length?'smoke':null;
+ document.body.className=kind?'hot-'+kind:'';
+ status.className='pill '+(kind||'');status.textContent=kind==='fire'?'🔥 FIRE ALERT':kind==='smoke'?'💨 SMOKE ALERT':'● NORMAL';
+ ldot.style.background=kind==='fire'?'var(--fire)':kind==='smoke'?'var(--smoke)':'var(--ok)';
+ ldot.style.boxShadow='0 0 12px '+(kind==='fire'?'var(--fire)':kind==='smoke'?'var(--smoke)':'var(--ok)');
+ banner.className='banner '+(kind||'');btxt.textContent=kind==='fire'?'🔥 FIRE DETECTED':kind==='smoke'?'💨 SMOKE DETECTED':'';
+ ackb.style.display=kind?'inline-block':'none';
+
+ if(s.sound_url)customSoundUrl=s.sound_url;
+ if(s.solution){
+  latestSol=s.solution;solbox.className='sol '+s.solution.severity;
+  solbox.innerHTML=`<div class="sol-head"><b>${esc(s.solution.problem)}</b><span class="sev">${esc(s.solution.severity)}</span></div><ul>${s.solution.steps.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`;
+ }
+ if(soundOn&&kind)startSound(kind);else stopSound();
+ alerts.innerHTML=s.alerts.length?s.alerts.map(a=>`<div class="alert ${a.cls} ${a.ack?'done':''}"><div class="top">
+  ${a.image?`<img src="${a.image}">`:''}<div><span class="tag ${a.cls}">${a.cls.toUpperCase()}</span> conf/score <b>${Math.round(a.score*100)}%</b> (${a.score})<br><small style="color:var(--mut)">${a.time} · ${esc(a.camera)}</small></div></div>
+  <div class="ai"><b>🤖 AI recommended actions</b>${a.advice?`<ul>${a.advice.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><small style="color:var(--mut)">by ${esc(a.advice_by)}</small>`:'<br>Analysing incident…'}</div></div>`).join(''):'No alerts yet';
+ chart(s.history);
+}catch(e){}}
+for(const id of ['cam','llm','status','ldot','banner','btxt','det','nodet','alerts','ackb','snd','chart','upmsg','file','origimg','origvid','soundFile','sndmsg','solbox','boxcount','hudpeak','actbadge'])window[id]=document.getElementById(id);
+window.sfps=document.getElementById('s-fps');window.sconf=document.getElementById('s-conf');window.sfire=document.getElementById('s-fire');window.ssmoke=document.getElementById('s-smoke');window.sal=document.getElementById('s-al');
+setInterval(tick,1000);tick();
+</script></body></html>
